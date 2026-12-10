@@ -3,12 +3,14 @@ package arm64
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 type Arm64 struct {
 	w            io.Writer
 	labelCounter int
 	defineMode   bool
+	pending      string
 }
 
 func NewArm64(w io.Writer) *Arm64 {
@@ -23,6 +25,10 @@ func (arm64 *Arm64) StartDefine() {
 }
 
 func (arm64 *Arm64) EndDefine() {
+	if arm64.pending != "" {
+		arm64.w.Write([]byte(arm64.pending))
+		arm64.pending = ""
+	}
 	arm64.defineMode = false
 }
 
@@ -406,12 +412,34 @@ func (arm64 *Arm64) WriteLn(s string) {
 }
 
 func (arm64 *Arm64) write(s string) {
-	// in define mode, if the last character is a newline, we insert a "\" before it
-	if arm64.defineMode && len(s) > 0 && s[len(s)-1] == '\n' {
-		arm64.w.Write([]byte(s[:len(s)-1] + "\\\n"))
+	if !arm64.defineMode {
+		arm64.w.Write([]byte(s))
 		return
 	}
-	arm64.w.Write([]byte(s))
+	// In define mode a line is buffered until its newline, so the continuation
+	// backslash goes at the end of the line the assembler reads.
+	arm64.pending += s
+	for {
+		i := strings.IndexByte(arm64.pending, '\n')
+		if i < 0 {
+			return
+		}
+		line := arm64.pending[:i]
+		arm64.pending = arm64.pending[i+1:]
+		arm64.w.Write([]byte(defineLine(line) + "\n"))
+	}
+}
+
+// defineLine places the continuation backslash of a #define body line where the
+// assembler reads it. The Go assembler ends a line at "//", so a backslash after
+// a comment is dead and the macro ends there, which silently truncates the body.
+// The comment is dropped instead, as writeWordOp already does for the WORD
+// instructions.
+func defineLine(line string) string {
+	if i := strings.Index(line, "//"); i >= 0 {
+		line = strings.TrimRight(line[:i], " \t")
+	}
+	return line + "\\"
 }
 
 func (arm64 *Arm64) Comment(s string) {

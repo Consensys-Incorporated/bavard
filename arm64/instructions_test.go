@@ -116,3 +116,39 @@ func TestWriteWordOpDefineMode(t *testing.T) {
 		t.Errorf("non-defineMode WORD op lost comment: %q", got)
 	}
 }
+
+func TestDefineModeOpComments(t *testing.T) {
+	var buf bytes.Buffer
+	a := NewArm64(&buf)
+
+	a.StartDefine()
+	a.ADD(R1, R2, R2, "first add")
+	a.ADD(R3, R4, R4)
+	a.Comment("a group")
+	a.WriteLn("    MOVD $1, R5 // raw caller comment")
+	a.EndDefine()
+
+	got := buf.String()
+	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("want 4 define body lines, got %d: %q", len(lines), got)
+	}
+	for _, line := range lines {
+		if strings.Contains(line, "//") {
+			t.Errorf("define body must not carry a comment before the continuation backslash: %q", line)
+		}
+		if !strings.HasSuffix(line, "\\") {
+			t.Errorf("define body line must end with the continuation backslash: %q", line)
+		}
+	}
+	if lines[0] != "    ADD R1, R2, R2\\" {
+		t.Errorf("commented op lost its instruction or kept padding: %q", lines[0])
+	}
+
+	buf.Reset()
+	a.ADD(R1, R2, R2, "first add")
+	a.Comment("a group")
+	if got := buf.String(); !strings.Contains(got, "// first add\n") || !strings.Contains(got, "    // a group\n") {
+		t.Errorf("non-define output lost a comment: %q", got)
+	}
+}
