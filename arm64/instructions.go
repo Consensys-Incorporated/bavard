@@ -116,6 +116,19 @@ func (arm64 *Arm64) VLD2_P(offset int, src any, dst1, dst2 VectorRegister, comme
 	arm64.writeOp(comment, "VLD2.P", src, dst.MemString())
 }
 
+// VLD3_P loads and deinterleaves three vectors from src with post-increment offset.
+func (arm64 *Arm64) VLD3_P(offset int, src any, dst1, dst2, dst3 VectorRegister, comment ...string) {
+	src = fmt.Sprintf("%d(%s)", offset, Operand(src))
+	dst := VectorRegister(string(dst1) + ", " + string(dst2) + ", " + string(dst3))
+	arm64.writeOp(comment, "VLD3.P", src, dst.MemString())
+}
+
+// VLD1R loads a single element from (src) and replicates it to all lanes of dst.
+func (arm64 *Arm64) VLD1R(src any, dst VectorRegister, comment ...string) {
+	src = fmt.Sprintf("(%s)", Operand(src))
+	arm64.writeOp(comment, "VLD1R", src, dst.MemString())
+}
+
 // VSHL
 func (arm64 *Arm64) VSHL(offset any, src, dst VectorRegister, comment ...string) {
 	arm64.writeOp(comment, "VSHL", offset, src, dst)
@@ -152,6 +165,12 @@ func (arm64 *Arm64) VUSHR(offset any, src, dst VectorRegister, comment ...string
 	arm64.writeOp(comment, "VUSHR", offset, src, dst)
 }
 
+// VSSHR performs vector signed (arithmetic) shift right by immediate.
+// Requires Go 1.27+ assembler support.
+func (arm64 *Arm64) VSSHR(offset any, src, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VSSHR", offset, src, dst)
+}
+
 // SHRN
 func (arm64 *Arm64) SHRN(immediate any, src, dst VectorRegister, comment ...string) {
 	arm64.writeOp(comment, "SHRN", immediate, src, dst)
@@ -172,6 +191,13 @@ func (arm64 *Arm64) VST2_P(src1, src2 VectorRegister, dst interface{}, offset in
 	dst = fmt.Sprintf("%d(%s)", offset, Operand(dst))
 	src := VectorRegister(string(src1) + ", " + string(src2))
 	arm64.writeOp(comment, "VST2.P", src.MemString(), dst)
+}
+
+// VST3_P interleaves and stores three vectors to dst with post-increment offset.
+func (arm64 *Arm64) VST3_P(src1, src2, src3 VectorRegister, dst interface{}, offset int, comment ...string) {
+	dst = fmt.Sprintf("%d(%s)", offset, Operand(dst))
+	src := VectorRegister(string(src1) + ", " + string(src2) + ", " + string(src3))
+	arm64.writeOp(comment, "VST3.P", src.MemString(), dst)
 }
 
 // VST2
@@ -256,6 +282,36 @@ func (arm64 *Arm64) VUMIN(op1, op2, dst VectorRegister, comment ...string) {
 	arm64.writeOp(comment, "VUMIN", op1, op2, dst)
 }
 
+// VUHADD performs unsigned halving add: dst = (op1 + op2) >> 1 (computed without overflow).
+// Requires Go 1.27+ assembler support.
+func (arm64 *Arm64) VUHADD(op1, op2, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VUHADD", op1, op2, dst)
+}
+
+// VCMTST compares bitwise AND of op1 and op2 against zero: sets each lane of dst
+// to all 1s if (op1 & op2) != 0, else 0.
+func (arm64 *Arm64) VCMTST(op1, op2, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VCMTST", op1, op2, dst)
+}
+
+// VBIF performs bitwise insert if false: inserts bits from src into dst where mask is 0.
+// Note Go assembler operand order: VBIF mask, src, dst (ARM64 BIF dst, src, mask).
+func (arm64 *Arm64) VBIF(mask, src, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VBIF", mask, src, dst)
+}
+
+// VZIP1 zips (interleaves) the lower halves of two vectors.
+// Note Go assembler operand order: VZIP1 op1, op2, dst (ARM64 ZIP1 dst, op2, op1).
+func (arm64 *Arm64) VZIP1(op1, op2, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VZIP1", op1, op2, dst)
+}
+
+// VZIP2 zips (interleaves) the upper halves of two vectors.
+// Note Go assembler operand order: VZIP2 op1, op2, dst (ARM64 ZIP2 dst, op2, op1).
+func (arm64 *Arm64) VZIP2(op1, op2, dst VectorRegister, comment ...string) {
+	arm64.writeOp(comment, "VZIP2", op1, op2, dst)
+}
+
 // MOVWU
 func (arm64 *Arm64) MOVWU(src, dst interface{}, comment ...string) {
 	arm64.writeOp(comment, "MOVWU", src, dst)
@@ -313,6 +369,20 @@ func (arm64 *Arm64) BEQ(label string, comment ...string) {
 
 func (arm64 *Arm64) BLT(label Label, comment ...string) {
 	arm64.writeOp(comment, "BLT", string(label))
+}
+
+func (arm64 *Arm64) BNE(label Label, comment ...string) {
+	arm64.writeOp(comment, "BNE", string(label))
+}
+
+// LSL performs logical shift left on a 64-bit register: dst = src << shift.
+func (arm64 *Arm64) LSL(shift, src, dst interface{}, comment ...string) {
+	arm64.writeOp(comment, "LSL", shift, src, dst)
+}
+
+// LSR performs logical shift right on a 64-bit register: dst = src >> shift.
+func (arm64 *Arm64) LSR(shift, src, dst interface{}, comment ...string) {
+	arm64.writeOp(comment, "LSR", shift, src, dst)
 }
 
 func toTuple(x, y interface{}) string {
@@ -644,16 +714,18 @@ func baseReg(v VectorRegister) string {
 
 func (arm64 *Arm64) writeWordOp(encoding uint32, asmComment string, comment ...string) {
 	line := fmt.Sprintf("    WORD $0x%08x", encoding)
-	if asmComment != "" {
-		line += " // " + asmComment
-	}
-	if len(comment) == 1 {
+	if !arm64.defineMode {
 		if asmComment != "" {
-			line += " - "
-		} else {
-			line += " // "
+			line += " // " + asmComment
 		}
-		line += comment[0]
+		if len(comment) == 1 {
+			if asmComment != "" {
+				line += " - "
+			} else {
+				line += " // "
+			}
+			line += comment[0]
+		}
 	}
 	arm64.write(line + "\n")
 }

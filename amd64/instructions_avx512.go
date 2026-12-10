@@ -131,6 +131,18 @@ func (amd64 *Amd64) VPMADDWD(r1, r2, r3 interface{}, comment ...string) {
 	amd64.writeOp(comment, "VPMADDWD", r1, r2, r3)
 }
 
+// VPMADDUBSW multiplies and adds packed signed and unsigned bytes.
+// In Go's x86 assembler syntax, r1 is the signed-byte operand and r2 is the unsigned-byte operand.
+//
+// Forms:
+//
+//	VPMADDUBSW zmm, zmm, zmm
+//	VPMADDUBSW ymm, ymm, ymm
+//	VPMADDUBSW xmm, xmm, xmm
+func (amd64 *Amd64) VPMADDUBSW(r1, r2, r3 interface{}, comment ...string) {
+	amd64.writeOp(comment, "VPMADDUBSW", r1, r2, r3)
+}
+
 // VPSUBD: Subtract Packed Doubleword Integers
 func (amd64 *Amd64) VPSUBD(r1, r2, r3 interface{}, comment ...string) {
 	amd64.writeOp(comment, "VPSUBD", r1, r2, r3)
@@ -1371,6 +1383,16 @@ func (amd64 *Amd64) VPEXPANDD(r1, k, r2 interface{}, comment ...string) {
 	amd64.writeOp(comment, "VPEXPANDD", r1, k, r2)
 }
 
+// VPEXPANDD_Z loads sparse packed doublewords from dense memory/register with zero-masking.
+//
+// Forms:
+//
+//	VPEXPANDD.Z zmm, k, zmm
+//	VPEXPANDD.Z m512, k, zmm
+func (amd64 *Amd64) VPEXPANDD_Z(r1, k, r2 interface{}, comment ...string) {
+	amd64.writeOp(comment, "VPEXPANDD.Z", r1, k, r2)
+}
+
 // VPEXPANDQ loads sparse packed quadwords from dense memory/register.
 //
 // Forms:
@@ -1379,6 +1401,16 @@ func (amd64 *Amd64) VPEXPANDD(r1, k, r2 interface{}, comment ...string) {
 //	VPEXPANDQ m512, k, zmm
 func (amd64 *Amd64) VPEXPANDQ(r1, k, r2 interface{}, comment ...string) {
 	amd64.writeOp(comment, "VPEXPANDQ", r1, k, r2)
+}
+
+// VPEXPANDQ_Z loads sparse packed quadwords from dense memory/register with zero-masking.
+//
+// Forms:
+//
+//	VPEXPANDQ.Z zmm, k, zmm
+//	VPEXPANDQ.Z m512, k, zmm
+func (amd64 *Amd64) VPEXPANDQ_Z(r1, k, r2 interface{}, comment ...string) {
+	amd64.writeOp(comment, "VPEXPANDQ.Z", r1, k, r2)
 }
 
 // -----------------------------------------------------------------------------
@@ -1579,4 +1611,13 @@ func (amd64 *Amd64) VPSCATTERQQ(baseAddrOffset int, baseAddr Register, indices V
 //	0xCA: result = (A AND B) OR (NOT(A) AND C)
 func (amd64 *Amd64) VPTERNLOGQ(imm8, r1, r2, r3 interface{}, comment ...string) {
 	amd64.writeOp(comment, "VPTERNLOGQ", imm8, r1, r2, r3)
+}
+
+// VZEROUPPER zeroes the upper bits of all YMM/ZMM registers to avoid AVX-SSE transition penalties.
+func (amd64 *Amd64) VZEROUPPER(comment ...string) {
+	if len(comment) == 1 {
+		amd64.WriteLn("    VZEROUPPER // " + comment[0])
+		return
+	}
+	amd64.WriteLn("    VZEROUPPER")
 }
